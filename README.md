@@ -50,3 +50,6 @@ Core includes authentication, ownership-protected CRUD, drafts, search, responsi
 
 ## Version 2 upgrade (Windows)
 Copy the contents of this folder over the existing BlogSphere project, retaining its .env and Docker volume. Back up first. Run `docker compose up -d --build --wait` and open http://localhost:8090. New tables are created automatically; existing user and post tables are unchanged. Do not use down -v. Email authentication only; no OAuth, games, notifications, scheduled publishing, rich text or custom reading lists in this version. Views count page openings, not unique readers. DevOps examples retained from v1 and require separate configuration and validation.
+
+## Development Workflow
+BlogSphere uses Git branching and automated CI/CD for application deployment.
