@@ -1,0 +1,10 @@
+- hosts: localhost
+  connection: local
+  tasks:
+    - name: Verify Docker
+      ansible.builtin.command: docker version
+      changed_when: false
+    - name: Deploy application
+      ansible.builtin.command: docker compose up -d --build --wait
+      args:
+        chdir: '{{ playbook_dir }}/..'

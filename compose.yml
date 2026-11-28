@@ -1,0 +1,29 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: blog
+      POSTGRES_USER: blog
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/init-env.py}
+    volumes: [blogdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U blog -d blog']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  web:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://blog:${POSTGRES_PASSWORD}@db:5432/blog
+      SECRET_KEY: ${SECRET_KEY:?Run scripts/init-env.py}
+    ports: ['127.0.0.1:8090:5000']
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+volumes:
+  blogdata:

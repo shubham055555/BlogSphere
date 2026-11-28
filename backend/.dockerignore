@@ -1,0 +1,6 @@
+.env
+__pycache__/
+instance/
+.pytest_cache/
+.terraform/
+*.tfstate*

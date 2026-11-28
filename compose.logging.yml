@@ -1,0 +1,12 @@
+services:
+  fluentd:
+    image: fluent/fluentd:v1.17-1
+    ports: ['127.0.0.1:24224:24224']
+    volumes: ['./logging/fluent.conf:/fluentd/etc/fluent.conf:ro']
+  web:
+    logging:
+      driver: fluentd
+      options:
+        fluentd-address: '127.0.0.1:24224'
+        fluentd-async: 'true'
+        tag: blogsphere.web
