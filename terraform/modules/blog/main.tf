@@ -1,8 +1,20 @@
 terraform {
   required_providers {
-    docker = { source = "kreuzwerker/docker" }
+    docker = {
+      source = "kreuzwerker/docker"
+    }
   }
 }
-resource "docker_network" "blog" { name = "blogsphere-infra" }
-resource "docker_volume" "data" { name = "blogsphere-infra-data" }
-output "network" { value = docker_network.blog.name }
+
+resource "docker_network" "blog" {
+  name   = var.network_name
+  driver = "bridge"
+}
+
+resource "docker_volume" "data" {
+  name = var.volume_name
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}

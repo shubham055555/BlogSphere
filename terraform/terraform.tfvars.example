@@ -1,0 +1,3 @@
+docker_host  = "unix:///var/run/docker.sock"
+network_name = "blogsphere-infra"
+volume_name  = "blogsphere-infra-data"
