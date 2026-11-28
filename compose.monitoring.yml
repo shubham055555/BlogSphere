@@ -1,15 +1,51 @@
 services:
   prometheus:
     image: prom/prometheus:v3.5.0
-    volumes: ['./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro']
-    ports: ['127.0.0.1:9090:9090']
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    networks:
+      - monitoring
+      - blog_network
+
   grafana:
     image: grafana/grafana:12.1.1
-    ports: ['127.0.0.1:3000:3000']
-    volumes: [grafana:/var/lib/grafana]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - grafana:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+    networks:
+      - monitoring
+    depends_on:
+      - prometheus
+
   cadvisor:
     image: gcr.io/cadvisor/cadvisor:v0.49.2
+    restart: unless-stopped
     privileged: true
-    volumes: ['/:/rootfs:ro','/var/run:/var/run:ro','/sys:/sys:ro','/var/lib/docker:/var/lib/docker:ro']
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+    ports:
+      - "127.0.0.1:8083:8080"
+    networks:
+      - monitoring
+
+networks:
+  monitoring:
+    driver: bridge
+
+  blog_network:
+    external: true
+    name: blogsphere2_default
+
 volumes:
   grafana:
+  prometheus_data:
