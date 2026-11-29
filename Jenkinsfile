@@ -123,6 +123,22 @@ PY
                 '''
             }
         }
+        stage('Promote Green via GitOps') {
+            steps {
+                withCredentials([
+                    gitUsernamePassword(
+                        credentialsId: 'github-gitops',
+                        gitToolName: 'Default'
+                    )
+                ]) {
+                    sh '''
+                        set +x
+                        set -eu
+                        python3 scripts/promote_green.py
+                    '''
+                }
+            }
+        }
     }
 
     post {
