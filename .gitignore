@@ -27,3 +27,13 @@ node_modules/
 *.tfvars
 *.tfvars.json
 crash.log
+
+# Centralized logging runtime files
+logging/elk/collected/
+*.log
+
+# ELK generated files
+logging/elk/collected/
+*.log
+__pycache__/
+*.pyc

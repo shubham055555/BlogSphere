@@ -1,0 +1,11 @@
+{
+  "index_patterns": ["blogsphere-logs-*"],
+  "priority": 200,
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0,
+      "index.lifecycle.name": "blogsphere-retention"
+    }
+  }
+}
