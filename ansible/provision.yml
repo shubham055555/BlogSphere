@@ -1,0 +1,108 @@
+---
+- name: BlogSphere Infrastructure Provisioning
+  hosts: localhost
+  connection: local
+  gather_facts: true
+
+  vars:
+    install_native_infrastructure: false
+    is_wsl: "{{ 'microsoft' in (ansible_facts['kernel'] | lower) }}"
+
+  tasks:
+    - name: Display System Information
+      ansible.builtin.debug:
+        msg:
+          - "OS: {{ ansible_facts['distribution'] }}"
+          - "Version: {{ ansible_facts['distribution_version'] }}"
+          - "Architecture: {{ ansible_facts['architecture'] }}"
+          - "WSL Environment: {{ is_wsl }}"
+
+    - name: Prevent Native Installation Inside WSL
+      ansible.builtin.assert:
+        that:
+          - not (is_wsl | bool and install_native_infrastructure | bool)
+        fail_msg: "Native installation is disabled inside WSL."
+
+    - name: Install Native Linux Infrastructure
+      become: true
+      when:
+        - install_native_infrastructure | bool
+        - not (is_wsl | bool)
+      block:
+        - name: Verify Supported Operating System
+          ansible.builtin.assert:
+            that:
+              - ansible_facts['distribution'] == 'Ubuntu'
+              - ansible_facts['service_mgr'] == 'systemd'
+
+        - name: Install Required Packages
+          ansible.builtin.apt:
+            name:
+              - curl
+              - git
+              - ca-certificates
+              - python3
+              - python3-pip
+              - docker.io
+            state: present
+            update_cache: true
+
+        - name: Enable Docker Service
+          ansible.builtin.systemd:
+            name: docker
+            enabled: true
+            state: started
+
+        - name: Download K3s Installer
+          ansible.builtin.get_url:
+            url: https://get.k3s.io
+            dest: /tmp/install-k3s.sh
+            mode: '0700'
+
+        - name: Install Kubernetes K3s
+          ansible.builtin.command:
+            cmd: /bin/sh /tmp/install-k3s.sh
+            creates: /usr/local/bin/k3s
+          environment:
+            INSTALL_K3S_EXEC: "server --docker"
+
+        - name: Enable Kubernetes Service
+          ansible.builtin.systemd:
+            name: k3s
+            enabled: true
+            state: started
+
+        - name: Verify Native Kubernetes Node
+          ansible.builtin.command:
+            cmd: k3s kubectl wait --for=condition=Ready node --all --timeout=180s
+          changed_when: false
+
+    - name: Verify Existing Docker Engine
+      ansible.builtin.command: docker version
+      changed_when: false
+      when: not (install_native_infrastructure | bool)
+
+    - name: Verify Existing Docker Compose
+      ansible.builtin.command: docker compose version
+      changed_when: false
+      when: not (install_native_infrastructure | bool)
+
+    - name: Verify Existing Kubernetes Cluster
+      ansible.builtin.command: kubectl get nodes
+      register: kubernetes_nodes
+      changed_when: false
+      when: not (install_native_infrastructure | bool)
+
+    - name: Display Kubernetes Nodes
+      ansible.builtin.debug:
+        var: kubernetes_nodes.stdout_lines
+      when: not (install_native_infrastructure | bool)
+
+    - name: Verify Terraform
+      ansible.builtin.command: terraform version
+      changed_when: false
+      when: not (install_native_infrastructure | bool)
+
+    - name: Infrastructure Ready
+      ansible.builtin.debug:
+        msg: "BlogSphere infrastructure readiness verification completed."
