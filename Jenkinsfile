@@ -13,6 +13,7 @@ pipeline {
     }
 
     stages {
+
         stage('Checkout') {
             steps {
                 checkout scm
@@ -25,16 +26,71 @@ pipeline {
             }
         }
 
-        stage('Test') {
+        stage('Test and Coverage') {
             steps {
-                sh 'docker run --rm blogsphere:ci-${BUILD_NUMBER} pytest -q -p no:cacheprovider'
+                sh '''
+                    set -eu
+
+                    rm -f coverage.xml
+
+                    CID=$(docker create -e COVERAGE_FILE=/tmp/.coverage \
+                      blogsphere:ci-${BUILD_NUMBER} \
+                      pytest -q -p no:cacheprovider \
+                      --cov=app \
+                      --cov-report=term-missing \
+                      --cov-report=xml:/tmp/coverage.xml)
+
+                    trap 'docker rm -f "$CID" >/dev/null 2>&1 || true' EXIT
+
+                    docker start -a "$CID"
+
+                    EXIT_CODE=$(docker inspect \
+                      --format='{{.State.ExitCode}}' "$CID")
+
+                    test "$EXIT_CODE" -eq 0
+
+                    docker cp "$CID":/tmp/coverage.xml coverage.xml
+
+                    python3 - <<'PY'
+import os
+import xml.etree.ElementTree as ET
+
+tree = ET.parse("coverage.xml")
+
+for source in tree.findall("./sources/source"):
+    source.text = os.path.abspath("backend")
+
+tree.write("coverage.xml", encoding="utf-8", xml_declaration=True)
+PY
+
+                    test -s coverage.xml
+                '''
+
+                archiveArtifacts artifacts: 'coverage.xml',
+                                 fingerprint: true
+            }
+        }
+
+        stage('SonarQube Analysis and Quality Gate') {
+            steps {
+                script {
+                    def scannerHome = tool 'SonarScanner'
+
+                    withSonarQubeEnv('BlogSphere-SonarQube') {
+                        sh """
+                            "${scannerHome}/bin/sonar-scanner"
+                        """
+                    }
+                }
             }
         }
 
         stage('Package') {
             steps {
                 sh 'docker save blogsphere:ci-${BUILD_NUMBER} -o blogsphere.tar'
-                archiveArtifacts artifacts: 'blogsphere.tar', fingerprint: true
+
+                archiveArtifacts artifacts: 'blogsphere.tar',
+                                 fingerprint: true
             }
         }
 
@@ -75,7 +131,7 @@ pipeline {
         }
 
         failure {
-            echo 'Pipeline failed. Check Jenkins console output.'
+            echo 'Pipeline failed. Check tests, SonarQube Quality Gate and console output.'
         }
 
         always {

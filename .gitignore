@@ -37,3 +37,14 @@ logging/elk/collected/
 *.log
 __pycache__/
 *.pyc
+
+# SonarQube secrets
+sonarqube/.env
+
+# SonarQube and Python coverage
+sonarqube/.env
+.scannerwork/
+coverage.xml
+.coverage
+.coverage.*
+htmlcov/
