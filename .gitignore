@@ -48,3 +48,7 @@ coverage.xml
 .coverage
 .coverage.*
 htmlcov/
+
+# Local Kubernetes CLI binaries
+/kubectl
+/kubectl.exe

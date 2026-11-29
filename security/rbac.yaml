@@ -1,17 +1,36 @@
 apiVersion: v1
 kind: ServiceAccount
-metadata: {name: blog-reader}
+metadata:
+  name: blog-reader
+  namespace: blogsphere
+automountServiceAccountToken: false
+
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
-metadata: {name: blog-reader}
+metadata:
+  name: blog-reader
+  namespace: blogsphere
 rules:
-- apiGroups: ['']
-  resources: [pods, services, pods/log]
-  verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: ["pods", "services"]
+    verbs: ["get", "list", "watch"]
+
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
-metadata: {name: blog-reader}
-subjects: [{kind: ServiceAccount, name: blog-reader}]
-roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: blog-reader}
+metadata:
+  name: blog-reader
+  namespace: blogsphere
+subjects:
+  - kind: ServiceAccount
+    name: blog-reader
+    namespace: blogsphere
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: blog-reader
