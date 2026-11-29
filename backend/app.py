@@ -117,8 +117,11 @@ def upload_image():
 
   return jsonify(url=result['secure_url']),201
 
- except Exception:
-  app.logger.warning('Cover image upload failed.')
+ except Exception as exc:
+  app.logger.warning(
+   'Cover image upload failed: %s',
+   type(exc).__name__
+  )
   return jsonify(error='Image upload failed. Please try again.'),502
 
 @app.route('/write',methods=['GET','POST'])
