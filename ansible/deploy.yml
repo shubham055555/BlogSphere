@@ -1,10 +1,118 @@
-- hosts: localhost
+---
+- name: BlogSphere DevOps Automation
+  hosts: localhost
   connection: local
+  gather_facts: false
+
+  vars:
+    k8s_namespace: blogsphere
+    project_root: "{{ playbook_dir }}/.."
+
   tasks:
     - name: Verify Docker
       ansible.builtin.command: docker version
       changed_when: false
-    - name: Deploy application
-      ansible.builtin.command: docker compose up -d --build --wait
+
+    - name: Verify Docker Compose
+      ansible.builtin.command: docker compose version
+      changed_when: false
+
+    - name: Verify Kubernetes Cluster
+      ansible.builtin.command: kubectl get nodes
+      changed_when: false
+
+    - name: Verify Kubernetes Secret
+      ansible.builtin.command: >
+        kubectl get secret blog-secret
+        -n {{ k8s_namespace }} -o name
+      changed_when: false
+
+    - name: Verify Application Images
+      ansible.builtin.command: docker image inspect {{ item }}
+      loop:
+        - blogsphere:k8s-v1
+        - blogsphere:k8s-green-v3
+      changed_when: false
+      no_log: true
+
+    - name: Configure Kubernetes Security
+      ansible.builtin.command: kubectl apply -f {{ item }}
       args:
-        chdir: '{{ playbook_dir }}/..'
+        chdir: "{{ project_root }}"
+      loop:
+        - security/rbac.yaml
+        - security/app-serviceaccount.yaml
+      register: security
+      changed_when: >
+        'created' in security.stdout or
+        'configured' in security.stdout
+
+    - name: Deploy Blue and Green Applications
+      ansible.builtin.command: >
+        kubectl apply -f {{ item }} -n {{ k8s_namespace }}
+      args:
+        chdir: "{{ project_root }}"
+      loop:
+        - kubernetes/app.yaml
+        - kubernetes/green.yaml
+        - kubernetes/hpa.yaml
+      register: deployment
+      changed_when: >
+        'created' in deployment.stdout or
+        'configured' in deployment.stdout
+
+    - name: Wait for Application Deployments
+      ansible.builtin.command: >
+        kubectl rollout status deployment/{{ item }}
+        -n {{ k8s_namespace }} --timeout=180s
+      loop:
+        - blog-db
+        - blogsphere
+        - blogsphere-green
+      changed_when: false
+
+    - name: Configure Kubernetes Monitoring
+      ansible.builtin.command: >
+        kubectl apply -f monitoring/kubernetes/prometheus.yaml
+      args:
+        chdir: "{{ project_root }}"
+      register: monitoring
+      changed_when: >
+        'created' in monitoring.stdout or
+        'configured' in monitoring.stdout
+
+    - name: Verify Application Health
+      ansible.builtin.uri:
+        url: "{{ item }}"
+        status_code: 200
+        return_content: true
+      loop:
+        - http://localhost:30090/health
+        - http://localhost:30092/health
+      register: health
+      failed_when: >
+        health.status != 200 or
+        (health.json | default({})).get('status') != 'ok'
+
+    - name: Verify Green Release
+      ansible.builtin.uri:
+        url: http://localhost:30092/version
+        status_code: 200
+        return_content: true
+      register: version
+      failed_when: >
+        (version.json | default({})).get('version') != 'green-v3'
+
+    - name: Verify Kubernetes Resources
+      ansible.builtin.command: >
+        kubectl get pods,svc,pvc,hpa -n {{ k8s_namespace }}
+      register: resources
+      changed_when: false
+
+    - name: Display Kubernetes Resources
+      ansible.builtin.debug:
+        var: resources.stdout_lines
+
+    - name: Deployment Successful
+      ansible.builtin.debug:
+        msg: "BlogSphere Blue-Green Automation Completed Successfully!"

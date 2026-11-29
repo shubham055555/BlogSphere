@@ -24,7 +24,7 @@ class Post(db.Model):
  author=db.relationship(User)
 @app.before_request
 def guard():
- if request.endpoint in ('static','health','metrics'): return
+ if request.endpoint in ('static','health','metrics','deployment_version'): return
  if 'csrf' not in session: session['csrf']=secrets.token_hex(32)
  if request.method in ('POST','PUT','DELETE','PATCH'):
   token=request.headers.get('X-CSRF-Token') or request.form.get('csrf','')
@@ -108,6 +108,17 @@ def api_post(id):
  if request.method=='GET': return jsonify(serialize(p))
  if request.method=='PUT': return api_save(p,200)
  clear_post(id); db.session.delete(p); db.session.commit(); return '',204
+@app.context_processor
+def release_context():
+    return dict(app_version=os.environ.get('APP_VERSION', 'standard'))
+
+@app.get('/version')
+def deployment_version():
+    return jsonify(
+        application='BlogSphere',
+        version=os.environ.get('APP_VERSION', 'standard')
+    )
+
 @app.get('/health')
 def health(): db.session.execute(db.text('SELECT 1')); return jsonify(status='ok')
 @app.get('/metrics')

@@ -1,11 +1,28 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
-metadata: {name: blogsphere, namespace: argocd}
+metadata:
+  name: blogsphere
+  namespace: argocd
 spec:
   project: default
+
   source:
-    repoURL: https://github.com/REPLACE_OWNER/BlogSphere.git
+    repoURL: https://github.com/shubham055555/BlogSphere.git
     targetRevision: main
-    path: kubernetes
-  destination: {server: 'https://kubernetes.default.svc', namespace: default}
-  syncPolicy: {automated: {prune: true, selfHeal: true}}
+    path: .
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: blogsphere
+
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+      - RespectIgnoreDifferences=true
+
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: blogsphere
+      jsonPointers:
+        - /spec/replicas
