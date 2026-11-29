@@ -34,8 +34,7 @@ volumes:
   blogdata:
 
 networks:
-  default:
-    driver: bridge
+  default: {}
 
   terraform_infra:
     external: true
