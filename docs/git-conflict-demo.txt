@@ -1,1 +1,1 @@
-Deployment strategy: Blue
+Deployment strategy: Blue-Green
