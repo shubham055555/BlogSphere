@@ -16,6 +16,12 @@ spec:
     namespace: blogsphere
 
   syncPolicy:
+    automated:
+      enabled: true
+      prune: false
+      selfHeal: true
+      allowEmpty: false
+
     syncOptions:
       - CreateNamespace=true
       - RespectIgnoreDifferences=true
