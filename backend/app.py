@@ -123,12 +123,35 @@ def deployment_version():
 def health(): db.session.execute(db.text('SELECT 1')); return jsonify(status='ok')
 @app.get('/metrics')
 def metrics(): return generate_latest(),200,{'Content-Type':CONTENT_TYPE_LATEST}
+def error_response(e, code):
+    db.session.rollback()
+    if request.path.startswith('/api/'):
+        return jsonify(error=e.name)
+    return render_template(
+        'error.html', code=code, message=e.name
+    )
+
+
 @app.errorhandler(400)
+def bad_request(e):
+    return error_response(e, 400), 400
+
+
 @app.errorhandler(403)
+def forbidden(e):
+    return error_response(e, 403), 403
+
+
 @app.errorhandler(404)
+def not_found(e):
+    return error_response(e, 404), 404
+
+
 @app.errorhandler(500)
-def error(e):
- db.session.rollback(); code=e.code; return (jsonify(error=e.name),code) if request.path.startswith('/api/') else (render_template('error.html',code=code,message=e.name),code)
+def internal_error(e):
+    return error_response(e, 500), 500
+
+
 class Bookmark(db.Model):
  user_id=db.Column(db.Integer,db.ForeignKey('user.id'),primary_key=True)
  post_id=db.Column(db.Integer,db.ForeignKey('post.id'),primary_key=True)
