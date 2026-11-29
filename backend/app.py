@@ -1,12 +1,13 @@
 import os, secrets, hmac
 from datetime import datetime, timezone
+from urllib.parse import urlsplit
 from flask import Flask, render_template, request, redirect, url_for, session, abort, jsonify, flash
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.exc import IntegrityError
 from prometheus_client import Counter, generate_latest, CONTENT_TYPE_LATEST
 app=Flask(__name__)
-app.config.update(SECRET_KEY=os.environ.get('SECRET_KEY') or secrets.token_hex(32), SQLALCHEMY_DATABASE_URI=os.environ.get('DATABASE_URL','sqlite:///blog.db'), SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax', MAX_CONTENT_LENGTH=1024*1024)
+app.config.update(SECRET_KEY=os.environ.get('SECRET_KEY') or secrets.token_hex(32), SQLALCHEMY_DATABASE_URI=os.environ.get('DATABASE_URL','sqlite:///blog.db'), SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SECURE=os.environ.get('VERCEL') == '1', SESSION_COOKIE_SAMESITE='Lax', MAX_CONTENT_LENGTH=1024*1024)
 db=SQLAlchemy(app)
 requests_total=Counter('blogsphere_http_requests','HTTP requests',['method','status'])
 class User(db.Model):
@@ -19,6 +20,7 @@ class Post(db.Model):
  title=db.Column(db.String(180),nullable=False)
  category=db.Column(db.String(60),nullable=False)
  body=db.Column(db.Text,nullable=False)
+ cover_image=db.Column(db.String(2048),nullable=True)
  published=db.Column(db.Boolean,default=True,nullable=False)
  author_id=db.Column(db.Integer,db.ForeignKey('user.id'),nullable=False)
  author=db.relationship(User)
@@ -77,7 +79,48 @@ def accessible(id,owner=False):
 def fill(p,data):
  title=str(data.get('title','')).strip(); body=str(data.get('body','')).strip(); category=str(data.get('category','General')).strip()
  if not title or len(title)>180 or not body or len(body)>50000 or not category or len(category)>60: raise ValueError('Invalid title, category or content.')
+ if 'cover_image' in data:
+  image=str(data.get('cover_image') or '').strip()
+  if image:
+   parsed=urlsplit(image)
+   if len(image)>2048 or parsed.scheme!='https' or not parsed.hostname or parsed.username or parsed.password:
+    raise ValueError('Enter a valid HTTPS image URL.')
+  p.cover_image=image or None
  p.title=title; p.body=body; p.category=category; p.published=data.get('published') in (True,'true','on','1')
+
+@app.post('/api/upload-image')
+def upload_image():
+ if not os.environ.get('CLOUDINARY_URL'):
+  return jsonify(error='Image storage is not configured.'),503
+
+ image=request.files.get('image')
+
+ if not image or not image.filename:
+  return jsonify(error='Please select an image.'),400
+
+ allowed={'image/jpeg','image/png','image/webp'}
+
+ if image.mimetype not in allowed:
+  return jsonify(error='Only JPG, PNG and WEBP images are allowed.'),400
+
+ try:
+  import cloudinary.uploader
+
+  result=cloudinary.uploader.upload(
+   image.stream,
+   folder='blogsphere/covers',
+   resource_type='image',
+   allowed_formats=['jpg','jpeg','png','webp'],
+   unique_filename=True,
+   overwrite=False
+  )
+
+  return jsonify(url=result['secure_url']),201
+
+ except Exception:
+  app.logger.warning('Cover image upload failed.')
+  return jsonify(error='Image upload failed. Please try again.'),502
+
 @app.route('/write',methods=['GET','POST'])
 @app.route('/edit/<int:id>',methods=['GET','POST'])
 def write(id=None):

@@ -274,3 +274,145 @@ def test_search_and_filters():
             '/?tab=following'
         ):
             assert c.get(path).status_code == 200
+
+
+def test_cover_image_workflow():
+    with app.test_client() as c:
+        token = register_user(c, 'cover-test@example.com')
+        headers = {'X-CSRF-Token': token}
+        image = 'https://example.com/cover.jpg'
+
+        data = dict(
+            title='Cover Image Test',
+            body='Testing cover images',
+            category='Technology',
+            published=True,
+            cover_image=image
+        )
+
+        response = c.post(
+            '/api/posts', json=data, headers=headers
+        )
+        assert response.status_code == 201
+        post_id = response.json['id']
+
+        assert image.encode() in c.get('/').data
+        assert image.encode() in c.get(
+            f'/post/{post_id}'
+        ).data
+
+        data['cover_image'] = ''
+        assert c.put(
+            f'/api/posts/{post_id}',
+            json=data, headers=headers
+        ).status_code == 200
+
+        assert image.encode() not in c.get(
+            f'/post/{post_id}'
+        ).data
+
+
+def test_invalid_cover_image():
+    with app.test_client() as c:
+        token = register_user(c, 'invalid-cover@example.com')
+
+        response = c.post('/api/posts', json=dict(
+            title='Invalid Cover',
+            body='Testing URL validation',
+            category='Technology',
+            published=True,
+            cover_image='javascript:alert(1)'
+        ), headers={'X-CSRF-Token': token})
+
+        assert response.status_code == 400
+
+
+def test_upload_not_configured(monkeypatch):
+    monkeypatch.delenv('CLOUDINARY_URL', raising=False)
+
+    with app.test_client() as c:
+        token = register_user(c, 'upload-config@example.com')
+        response = c.post('/api/upload-image',
+                          headers={'X-CSRF-Token': token})
+        assert response.status_code == 503
+
+
+def test_upload_validation(monkeypatch):
+    import io
+
+    monkeypatch.setenv(
+        'CLOUDINARY_URL',
+        'cloudinary://123:fake@test'
+    )
+
+    with app.test_client() as c:
+        token = register_user(c, 'upload-validation@example.com')
+        headers = {'X-CSRF-Token': token}
+
+        assert c.post(
+            '/api/upload-image', headers=headers
+        ).status_code == 400
+
+        response = c.post(
+            '/api/upload-image',
+            data={'image': (io.BytesIO(b'text'), 'test.txt')},
+            headers=headers
+        )
+        assert response.status_code == 400
+
+
+def test_cloudinary_upload(monkeypatch):
+    import io
+
+    monkeypatch.setenv(
+        'CLOUDINARY_URL',
+        'cloudinary://123:fake@test'
+    )
+
+    import cloudinary.uploader
+
+    image_url = 'https://example.com/uploaded.jpg'
+
+    monkeypatch.setattr(
+        cloudinary.uploader, 'upload',
+        lambda *args, **kwargs: {'secure_url': image_url}
+    )
+
+    with app.test_client() as c:
+        token = register_user(c, 'upload-success@example.com')
+
+        response = c.post(
+            '/api/upload-image',
+            data={'image': (io.BytesIO(b'image'), 'test.jpg')},
+            headers={'X-CSRF-Token': token}
+        )
+
+        assert response.status_code == 201
+        assert response.json['url'] == image_url
+
+
+def test_cloudinary_upload_failure(monkeypatch):
+    import io
+
+    monkeypatch.setenv(
+        'CLOUDINARY_URL',
+        'cloudinary://123:fake@test'
+    )
+
+    import cloudinary.uploader
+
+    def fail(*args, **kwargs):
+        raise RuntimeError('Simulated upload failure')
+
+    monkeypatch.setattr(cloudinary.uploader, 'upload', fail)
+
+    with app.test_client() as c:
+        token = register_user(c, 'upload-failure@example.com')
+
+        response = c.post(
+            '/api/upload-image',
+            data={'image': (io.BytesIO(b'image'), 'test.jpg')},
+            headers={'X-CSRF-Token': token}
+        )
+
+        assert response.status_code == 502

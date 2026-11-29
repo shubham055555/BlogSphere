@@ -16,6 +16,7 @@ services:
     build: ./backend
     environment:
       DATABASE_URL: postgresql+psycopg://blog:${POSTGRES_PASSWORD}@db:5432/blog
+      CLOUDINARY_URL: ${CLOUDINARY_URL:-}
       SECRET_KEY: ${SECRET_KEY:?Run scripts/init-env.py}
     ports: ['127.0.0.1:8090:5000']
     depends_on:
