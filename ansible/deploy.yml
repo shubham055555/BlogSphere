@@ -27,11 +27,38 @@
         -n {{ k8s_namespace }} -o name
       changed_when: false
 
+    - name: Read Blue and Green Kubernetes Manifests
+      ansible.builtin.set_fact:
+        blue_documents: "{{ lookup('file', project_root + '/kubernetes/app.yaml') | from_yaml_all | list }}"
+        green_documents: "{{ lookup('file', project_root + '/kubernetes/green.yaml') | from_yaml_all | list }}"
+
+    - name: Extract Application Deployments
+      ansible.builtin.set_fact:
+        blue_deployment: "{{ blue_documents | selectattr('kind', 'equalto', 'Deployment') | selectattr('metadata.name', 'equalto', 'blogsphere') | first }}"
+        green_deployment: "{{ green_documents | selectattr('kind', 'equalto', 'Deployment') | selectattr('metadata.name', 'equalto', 'blogsphere-green') | first }}"
+
+    - name: Resolve Application Images
+      ansible.builtin.set_fact:
+        blue_image: "{{ blue_deployment.spec.template.spec.containers | selectattr('name', 'equalto', 'web') | map(attribute='image') | first }}"
+        green_image: "{{ green_deployment.spec.template.spec.containers | selectattr('name', 'equalto', 'web') | map(attribute='image') | first }}"
+        green_container: "{{ green_deployment.spec.template.spec.containers | selectattr('name', 'equalto', 'web') | first }}"
+
+    - name: Resolve Green Release Version
+      ansible.builtin.set_fact:
+        green_version: "{{ green_container.env | selectattr('name', 'equalto', 'APP_VERSION') | map(attribute='value') | first }}"
+
+    - name: Display Current Release Configuration
+      ansible.builtin.debug:
+        msg:
+          - "Blue Image: {{ blue_image }}"
+          - "Green Image: {{ green_image }}"
+          - "Green Version: {{ green_version }}"
+
     - name: Verify Application Images
       ansible.builtin.command: docker image inspect {{ item }}
       loop:
-        - blogsphere:k8s-v1
-        - blogsphere:k8s-green-v3
+        - "{{ blue_image }}"
+        - "{{ green_image }}"
       changed_when: false
       no_log: true
 
@@ -101,7 +128,7 @@
         return_content: true
       register: version
       failed_when: >
-        (version.json | default({})).get('version') != 'green-v3'
+        (version.json | default({})).get('version') != green_version
 
     - name: Verify Kubernetes Resources
       ansible.builtin.command: >
