@@ -1278,3 +1278,7 @@ BlogSphere 2.0 was developed as a DevOps Capstone Project to demonstrate practic
 
 ![Ansible](docs/screenshots/16-ansible.png)
 
+## System Architecture Diagrams
+
+- [Complete DevOps System Architecture](docs/architecture/system-architecture.md)
+- [Blue-Green Deployment Architecture](docs/architecture/blue-green-architecture.md)
