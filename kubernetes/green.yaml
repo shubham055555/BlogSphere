@@ -34,11 +34,11 @@ spec:
             capabilities:
               drop:
                 - ALL
-          image: blogsphere:green-bf4369cb7bf3
+          image: blogsphere:green-f1b17284e19d
           imagePullPolicy: Never
           env:
             - name: APP_VERSION
-              value: green-bf4369cb7bf3
+              value: green-f1b17284e19d
           envFrom:
             - secretRef:
                 name: blog-secret
