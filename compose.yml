@@ -11,6 +11,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+
   web:
     build: ./backend
     environment:
@@ -25,5 +26,17 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+    networks:
+      - default
+      - terraform_infra
+
 volumes:
   blogdata:
+
+networks:
+  default:
+    driver: bridge
+
+  terraform_infra:
+    external: true
+    name: blogsphere-infra
