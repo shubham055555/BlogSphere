@@ -1,1 +1,56 @@
-{% extends 'base.html' %}{% block content %}<div class="columns"><section class="feed"><h1>{{u.name}}</h1><div class="tabs">Published stories</div>{% include 'cards.html' %}</section><aside class="right"><div class="avatar big">{{u.name[0]|upper}}</div><h2>{{u.name}}</h2><p>{{info.bio if info else 'No bio yet.'}}</p>{% if u.id==me.id %}<a href="/settings">Edit profile</a>{% else %}<form method="post" action="/follow/{{u.id}}"><input type="hidden" name="csrf" value="{{csrf}}"><button>{{'Unfollow' if following(u.id) else 'Follow'}}</button></form>{% endif %}</aside></div>{% endblock %}
+{% extends 'base.html' %}
+{% block content %}
+<div class="columns">
+  <section class="feed">
+    <h1 style="font-size:40px;margin:0 0 8px">{{ u.name }}</h1>
+    <div class="tabs">
+      <a href="/profile/{{ u.id }}" class="active">Home</a>
+      <a href="/library">Lists</a>
+    </div>
+    {% include 'cards.html' %}
+  </section>
+
+  <aside class="right-rail">
+    {% set dp = avatar_of(u) %}
+    {% if u.id == me.id %}
+      <button type="button" class="dp-picker" style="background:transparent;border:0;padding:0" data-open-modal="profile-info-modal" title="Edit profile photo & info">
+        <div class="avatar avatar-lg">
+          {% if dp %}
+            <img src="{{ dp }}" alt="{{ u.name }}">
+          {% else %}
+            <span>{{ u.name[0]|upper }}</span>
+          {% endif %}
+        </div>
+        <span class="dp-edit-btn" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        </span>
+      </button>
+    {% else %}
+      <div class="avatar avatar-lg" style="margin-bottom:16px">
+        {% if dp %}<img src="{{ dp }}" alt="{{ u.name }}">{% else %}{{ u.name[0]|upper }}{% endif %}
+      </div>
+    {% endif %}
+
+    <h2 style="margin:0 0 4px;font-size:18px">
+      {{ u.name }}
+      {% if info and info.pronouns %}
+        <span style="font-weight:400;color:var(--muted);font-size:13px"> · {{ info.pronouns }}</span>
+      {% endif %}
+    </h2>
+    <p style="color:var(--muted);font-size:14px;margin:0 0 12px">{{ followers_count }} Followers · {{ following_count }} Following</p>
+    <p style="color:var(--muted);font-size:14px;line-height:1.5;margin:0 0 18px">{{ info.bio if info and info.bio else 'No bio yet.' }}</p>
+    {% if u.id == me.id %}
+      <button type="button" class="promo-link" style="color:var(--green);font-size:14px;text-decoration:none" data-open-modal="profile-info-modal">Edit profile</button>
+    {% else %}
+      <form method="post" action="/follow/{{ u.id }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="{{ 'btn-outline' if following(u.id) else 'btn-green' }}">{{ 'Following' if following(u.id) else 'Follow' }}</button>
+      </form>
+    {% endif %}
+  </aside>
+</div>
+
+{% if u.id == me.id %}
+  {% include 'profile_info_modal.html' %}
+{% endif %}
+{% endblock %}

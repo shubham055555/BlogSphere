@@ -1,20 +1,280 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>BlogSphere</title><link rel="stylesheet" href="/static/style.css"></head><body><script>if(localStorage.theme==="light")document.body.classList.add("light")</script>{% if me %}<header><a class="brand" href="/">BlogSphere</a><form action="/" class="search"><label for="search-stories" class="sr-only">Search stories</label><input id="search-stories" name="q" placeholder="⌕ Search stories" value="{{q or ''}}"></form><div class="spacer"></div><a class="pill" href="/write">✎ Write</a><a class="avatar" href="/profile">{{me.name[0]|upper}}</a></header><aside class="sidebar">{% for label,path,ico in [('Home','/','⌂'),('Library','/library','♧'),('Profile','/profile','◎'),('Stories','/?view=mine','▤'),('Stats','/stats','▥'),('Following','/following','♙'),('Settings','/settings','⚙')] %}<a href="{{path}}"><span>{{ico}}</span>{{label}}</a>{% endfor %}<hr><form action="/logout" method="post"><input type="hidden" name="csrf" value="{{csrf}}"><button class="quiet">Sign out</button></form></aside>{% endif %}<main class="{{'workspace' if me else ''}}">{% for m in get_flashed_messages() %}<p class="notice">{{m}}</p>{% endfor %}{% block content %}{% endblock %}</main>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf }}">
+  <title>{{ page + ' — ' if page else '' }}BlogSphere</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<script>
+(() => {
+  const m = localStorage.getItem('theme') || 'dark';
+  const sysLight = window.matchMedia('(prefers-color-scheme: light)').matches;
+  if (m === 'light' || (m === 'auto' && sysLight)) document.body.classList.add('light');
+})();
+</script>
+
+{% if me %}
+  {% if editor_mode %}
+  <header class="topbar editor-topbar">
+    <a class="brand" href="/">BlogSphere</a>
+    <span style="font-size:13px;color:var(--muted)">Draft in {{ me.name }}</span>
+    <span id="save-indicator" style="font-size:12px;color:var(--subtle);margin-left:6px">· Ready</span>
+    <div class="header-actions">
+      <button type="button" class="btn-green" id="open-publish-modal">Publish</button>
+      <div class="menu-anchor">
+        <button type="button" class="icon-btn" data-menu-toggle="editor-more-menu" aria-label="Editor options">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+        </button>
+        <div id="editor-more-menu" class="dropdown-menu" hidden>
+          <button type="button" class="menu-item" id="quick-save-draft">Save as draft</button>
+          <a class="menu-item" href="/notes">Switch to private Notes</a>
+          <a class="menu-item" href="/?view=mine">Back to Stories</a>
+        </div>
+      </div>
+      <div class="menu-anchor">
+        <button type="button" class="icon-btn" data-menu-toggle="notif-menu" aria-label="Notifications">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span id="notif-badge" class="notif-badge" {% if not unread_notifications %}hidden{% endif %}>{{ unread_notifications }}</span>
+        </button>
+        <div id="notif-menu" class="dropdown-menu notif-dropdown" hidden>
+          <div class="notif-head"><span>Notifications</span><button type="button" id="mark-read-btn" class="promo-link" style="color:var(--green);text-decoration:none">Mark all read</button></div>
+          <div id="notif-list"><div class="notif-item" style="color:var(--muted)">Loading…</div></div>
+        </div>
+      </div>
+      <div class="menu-anchor">
+        {% set my_dp = avatar_of(me) %}
+        <button type="button" class="avatar" data-menu-toggle="profile-menu" aria-label="Account menu">{% if my_dp %}<img src="{{ my_dp }}" alt="{{ me.name }}">{% else %}{{ me.name[0]|upper }}{% endif %}</button>
+        {% include 'profile_menu.html' %}
+      </div>
+    </div>
+  </header>
+  {% else %}
+  <header class="topbar">
+    <button type="button" class="icon-btn" id="sidebar-toggle" aria-label="Toggle navigation">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+    <a class="brand" href="/">BlogSphere</a>
+    <form action="/" class="search-box">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <label for="search-stories" class="sr-only">Search stories</label>
+      <input id="search-stories" name="q" placeholder="Search" value="{{ q or '' }}">
+    </form>
+
+    <div class="header-actions">
+      <button type="button" class="nav-pill" data-open-modal="games-modal">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+        <span>Play Games</span>
+      </button>
+
+      <div class="menu-anchor">
+        <button type="button" class="nav-pill write-pill" data-menu-toggle="write-menu">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span>Write</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div id="write-menu" class="dropdown-menu write-dropdown" hidden>
+          <a class="write-option" href="/write">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" style="flex-shrink:0;margin-top:2px"><rect x="4" y="3" width="16" height="18" rx="2"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg>
+            <div>
+              <strong>Story</strong>
+              <span>Publish for anyone to read on BlogSphere.</span>
+            </div>
+          </a>
+          <a class="write-option" href="/notes">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" style="flex-shrink:0;margin-top:2px"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h4M9 9v6M14 9v6M14 12l3-3M14 12l3 3"/></svg>
+            <div style="flex:1">
+              <strong>Note <span class="badge-new" style="margin-left:auto">New</span></strong>
+              <span>Your private ideas and drafts.</span>
+            </div>
+          </a>
+        </div>
+      </div>
+
+      <div class="menu-anchor">
+        <button type="button" class="icon-btn" data-menu-toggle="notif-menu" aria-label="Notifications">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span id="notif-badge" class="notif-badge" {% if not unread_notifications %}hidden{% endif %}>{{ unread_notifications }}</span>
+        </button>
+        <div id="notif-menu" class="dropdown-menu notif-dropdown" hidden>
+          <div class="notif-head"><span>Notifications</span><button type="button" id="mark-read-btn" class="promo-link" style="color:var(--green);text-decoration:none">Mark all read</button></div>
+          <div id="notif-list"><div class="notif-item" style="color:var(--muted)">Loading…</div></div>
+        </div>
+      </div>
+
+      <div class="menu-anchor">
+        {% set my_dp = avatar_of(me) %}
+        <button type="button" class="avatar" data-menu-toggle="profile-menu" aria-label="Account menu">{% if my_dp %}<img src="{{ my_dp }}" alt="{{ me.name }}">{% else %}{{ me.name[0]|upper }}{% endif %}</button>
+        {% include 'profile_menu.html' %}
+      </div>
+    </div>
+  </header>
+
+  <div id="promo-strip" class="promo-strip">
+    <span class="promo-badge">Welcome Offer</span>
+    <span>Access to everything: unlimited stories, private notes &amp; stats.</span>
+    <button type="button" class="promo-link" data-open-modal="member-modal">Upgrade now</button>
+    <button type="button" id="promo-close" class="promo-close" aria-label="Dismiss banner">×</button>
+  </div>
+  {% endif %}
+{% endif %}
+
+{% for m in get_flashed_messages() %}
+  <p class="notice">{{ m }}</p>
+{% endfor %}
+
+{% if me and not editor_mode %}
+<div class="app-shell">
+  <aside class="sidebar">
+    <nav class="sidebar-nav">
+      <a href="/" class="{{ 'active' if page == 'Home' else '' }}">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+        <span>Home</span>
+      </a>
+      <a href="/library" class="{{ 'active' if page == 'Library' else '' }}">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        <span>Library</span>
+      </a>
+      <a href="/profile" class="{{ 'active' if page == 'Profile' else '' }}">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/></svg>
+        <span>Profile</span>
+      </a>
+      <a href="/?view=mine" class="{{ 'active' if page == 'Stories' else '' }}">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+        <span>Stories</span>
+      </a>
+      <a href="/stats" class="{{ 'active' if page == 'Stats' else '' }}">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span>Stats</span>
+      </a>
+    </nav>
+    <hr class="sidebar-divider">
+    <nav class="sidebar-nav">
+      <a href="/following" class="{{ 'active' if page == 'Following' else '' }}">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span>Following</span>
+      </a>
+    </nav>
+    <div class="sidebar-suggest">
+      <div>+ Find writers and publications to follow.</div>
+      <a href="/following" class="underlined">See suggestions</a>
+    </div>
+  </aside>
+  <main class="workspace">
+{% else %}
+<main>
+{% endif %}
+{% block content %}{% endblock %}
+{% if me and not editor_mode %}
+  </main>
+</div>
+{% else %}
+</main>
+{% endif %}
+
+{% if me %}
+<!-- Appearance Modal (Screenshot 2) -->
+<div id="appearance-modal" class="modal-backdrop" hidden>
+  <div class="modal-card" style="max-width:520px">
+    <button type="button" class="modal-close" data-close-modal="appearance-modal" aria-label="Close">×</button>
+    <div style="text-align:center">
+      <h2 style="margin:0 0 12px;font-size:22px;display:inline-flex;align-items:center;gap:10px">
+        Appearance <span class="badge-beta">Beta</span>
+      </h2>
+      <p style="color:var(--muted);font-size:14px;margin:0">
+        This feature is still in beta! You can read all stories across BlogSphere in dark mode, or switch to light or system-matched appearance anytime.
+      </p>
+    </div>
+    <div class="appearance-list">
+      <button type="button" class="appearance-option" data-theme="auto">
+        <span class="appearance-option-left">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="6" width="20" height="12" rx="6"/><circle cx="8" cy="12" r="3"/></svg>
+          Auto (follow system settings)
+        </span>
+        <span class="appearance-check">✓</span>
+      </button>
+      <button type="button" class="appearance-option" data-theme="light">
+        <span class="appearance-option-left">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          Light
+        </span>
+        <span class="appearance-check">✓</span>
+      </button>
+      <button type="button" class="appearance-option" data-theme="dark">
+        <span class="appearance-option-left">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          Dark
+        </span>
+        <span class="appearance-check">✓</span>
+      </button>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <button type="button" class="promo-link" style="color:var(--muted)" onclick="window.showToast('Thanks for your appearance feedback!')">Give feedback</button>
+      <button type="button" class="btn-solid" data-close-modal="appearance-modal">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- Play Games Modal -->
+<div id="games-modal" class="modal-backdrop" hidden>
+  <div class="modal-card" style="max-width:440px;text-align:center">
+    <button type="button" class="modal-close" data-close-modal="games-modal" aria-label="Close">×</button>
+    <h2 style="margin:0 0 6px;font-family:var(--font-serif)">BlogSphere Daily Word</h2>
+    <p id="game-status" style="color:var(--muted);font-size:14px;margin:0">Guess the 5-letter writing word.</p>
+    <div id="game-grid" class="game-grid"></div>
+    <form id="game-guess-form" style="display:flex;gap:8px;max-width:290px;margin:0 auto 12px">
+      <input id="game-guess-input" class="field-input" style="margin:0;text-transform:uppercase;text-align:center;letter-spacing:4px" maxlength="5" placeholder="PROSE" autocomplete="off">
+      <button type="submit" class="btn-green">Try</button>
+    </form>
+    <button type="button" id="game-reset-btn" class="btn-outline">New Word</button>
+  </div>
+</div>
+
+<!-- Membership Modal -->
+<div id="member-modal" class="modal-backdrop" hidden>
+  <div class="modal-card" style="max-width:480px;text-align:center">
+    <button type="button" class="modal-close" data-close-modal="member-modal" aria-label="Close">×</button>
+    <div style="color:var(--gold);font-size:28px;margin-bottom:8px">✦</div>
+    <h2 style="margin:0 0 10px;font-family:var(--font-serif)">Become a BlogSphere Member</h2>
+    <p style="color:var(--muted);font-size:14px;margin:0 0 20px">
+      Support independent writers, unlock custom publication analytics, and get early access to new editorial tools.
+    </p>
+    <div style="display:flex;gap:10px;justify-content:center">
+      <button type="button" class="btn-green" onclick="localStorage.setItem('bannerDismissed','1');document.getElementById('promo-strip')?.setAttribute('hidden','');window.closeModal('member-modal');window.showToast('Membership preview activated!')">Activate Member Preview</button>
+      <button type="button" class="btn-outline" data-close-modal="member-modal">Maybe later</button>
+    </div>
+  </div>
+</div>
+
+<!-- Help & Partner Modal -->
+<div id="help-modal" class="modal-backdrop" hidden>
+  <div class="modal-card" style="max-width:500px">
+    <button type="button" class="modal-close" data-close-modal="help-modal" aria-label="Close">×</button>
+    <h2 style="margin:0 0 10px;font-family:var(--font-serif)">Partner Program &amp; Help</h2>
+    <p style="color:var(--muted);font-size:14px">Everything you need to write and grow on BlogSphere:</p>
+    <ul style="color:var(--muted);font-size:14px;line-height:1.8;padding-left:18px">
+      <li>Use <strong>Write → Story</strong> for formatted articles with cover images and topics.</li>
+      <li>Use <strong>Write → Note</strong> to capture private ideas and promote them to drafts anytime.</li>
+      <li>Select text inside the editor to apply bold, italic, headings, quotes, or links.</li>
+      <li>Track reads, claps, and followers in <a href="/stats" style="color:var(--green);text-decoration:underline">Stats</a>.</li>
+    </ul>
+    <div style="text-align:right;margin-top:16px">
+      <button type="button" class="btn-solid" data-close-modal="help-modal">Got it</button>
+    </div>
+  </div>
+</div>
+
+<div id="app-toast" class="toast" hidden></div>
+{% endif %}
+
 {% if app_version.startswith('green') %}
-<div id="deployment-badge" style="
-position:fixed;
-bottom:16px;
-right:16px;
-z-index:9999;
-padding:8px 16px;
-border-radius:20px;
-background:#15803d;
-color:white;
-font-size:12px;
-font-weight:600;
-box-shadow:0 3px 12px rgba(0,0,0,.15);
-">
-BlogSphere · Green Release ({{ app_version }})
+<div id="deployment-badge" style="position:fixed;bottom:16px;right:16px;z-index:9999;padding:8px 16px;border-radius:20px;background:#15803d;color:white;font-size:12px;font-weight:600;box-shadow:0 3px 12px rgba(0,0,0,.15);">
+  BlogSphere · Green Release ({{ app_version }})
 </div>
 {% endif %}
 
-</body></html>
+<script src="/static/app.js"></script>
+</body>
+</html>

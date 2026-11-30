@@ -1,0 +1,48 @@
+<div id="profile-menu" class="dropdown-menu" hidden>
+  <a href="/profile" class="profile-header-item">
+    {% set my_dp = avatar_of(me) %}
+    <span class="avatar">{% if my_dp %}<img src="{{ my_dp }}" alt="{{ me.name }}">{% else %}{{ me.name[0]|upper }}{% endif %}</span>
+    <div>
+      <strong>{{ me.name }}</strong>
+      <small>View profile</small>
+    </div>
+  </a>
+
+  <button type="button" class="menu-item" data-open-modal="member-modal">
+    <span style="color:var(--gold);font-size:16px;width:18px;text-align:center">✦</span>
+    <span>Become a Member</span>
+  </button>
+
+  <hr class="menu-sep">
+
+  <button type="button" class="menu-item" data-open-modal="appearance-modal">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="6" width="20" height="12" rx="6"/><circle cx="8" cy="12" r="3"/></svg>
+    <span>Appearance</span>
+    <span class="badge-beta" style="margin-left:auto">Beta</span>
+  </button>
+
+  <a href="/settings" class="menu-item">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    <span>Settings</span>
+  </a>
+
+  <button type="button" class="menu-item" data-open-modal="help-modal">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    <span>Partner Program &amp; Help</span>
+  </button>
+
+  <hr class="menu-sep">
+
+  <form action="/logout" method="post" style="margin:0">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit" class="menu-item">Sign out</button>
+  </form>
+  <div class="menu-subtext">{{ me.email|mask_email }}</div>
+
+  <div class="menu-footer">
+    <a href="/welcome">About</a>
+    <a href="/following">Writers</a>
+    <a href="/library">Library</a>
+    <a href="/stats">Stats</a>
+  </div>
+</div>

@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="paper">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
+    <div>
+      <h1 style="margin:0 0 4px;font-size:34px">Private Notes <span class="badge-new">New</span></h1>
+      <p style="margin:0;color:var(--muted)">Your private ideas and drafts. Convert any note into a story when ready.</p>
+    </div>
+    <a href="/write" class="btn-outline">Full Story Editor</a>
+  </div>
+
+  <form method="post" style="background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:20px;margin-bottom:32px">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="note-title" class="sr-only">Note title</label>
+    <input id="note-title" name="title" class="field-input" style="margin-top:0;font-weight:600" placeholder="Idea title (optional)" maxlength="180">
+    <label for="note-body" class="sr-only">Note content</label>
+    <textarea id="note-body" name="body" class="field-textarea" rows="4" placeholder="Jot down a quick thought, outline, or quote…" required maxlength="20000"></textarea>
+    <div style="display:flex;justify-content:flex-end">
+      <button type="submit" class="btn-green">Save private note</button>
+    </div>
+  </form>
+
+  {% for n in notes %}
+    <article class="feedcard">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <strong style="font-size:18px">{{ n.title }}</strong>
+        <small style="color:var(--muted)">{{ n.created_at.strftime('%b %d, %Y') }}</small>
+      </div>
+      <p style="color:var(--muted);white-space:pre-wrap;margin:10px 0 16px">{{ n.body }}</p>
+      <div style="display:flex;gap:10px">
+        <form method="post" action="/notes/{{ n.id }}/promote">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button type="submit" class="btn-green">Turn into story</button>
+        </form>
+        <form method="post" action="/notes/{{ n.id }}/delete">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button type="submit" class="btn-outline">Delete</button>
+        </form>
+      </div>
+    </article>
+  {% else %}
+    <p style="color:var(--muted)">No private notes yet. Capture your first idea above.</p>
+  {% endfor %}
+</section>
+{% endblock %}

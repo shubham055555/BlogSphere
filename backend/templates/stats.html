@@ -1,1 +1,27 @@
-{% extends 'base.html' %}{% block content %}<section class="paper wide"><h1>Stats</h1><div class="tabs">Lifetime story performance</div><div class="metrics">{% for n,v in [('Stories',posts|length),('Views',views),('Likes',total_likes),('Followers',fans)] %}<div><strong>{{v}}</strong><p>{{n}}</p></div>{% endfor %}</div><h2>Views by story</h2>{% for p in posts %}<p>{{p.title}} · {{view_count(p)}}</p><div class="bar"><i style="width:{{100*view_count(p)/(views or 1)}}%"></i></div>{% else %}<p>Publish a story to see analytics.</p>{% endfor %}</section>{% endblock %}
+{% extends 'base.html' %}
+{% block content %}
+<section class="paper wide">
+  <h1 style="font-size:36px;margin:0 0 8px">Stats</h1>
+  <div class="tabs"><a href="/stats" class="active">Lifetime story performance</a></div>
+
+  <div class="metrics">
+    {% for n, v in [('Stories', posts|length), ('Views', views), ('Claps / Likes', total_likes), ('Followers', fans)] %}
+      <div class="metric-box">
+        <strong>{{ v }}</strong>
+        <p>{{ n }}</p>
+      </div>
+    {% endfor %}
+  </div>
+
+  <h2 style="font-size:20px;margin:0 0 18px">Views by story</h2>
+  {% for p in posts %}
+    <div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px">
+      <a href="/post/{{ p.id }}" style="font-weight:600">{{ p.title }}</a>
+      <span style="color:var(--muted)">{{ view_count(p) }} views</span>
+    </div>
+    <div class="bar"><i style="width:{{ 100 * view_count(p) / (views or 1) }}%"></i></div>
+  {% else %}
+    <p style="color:var(--muted)">Publish a story to see analytics.</p>
+  {% endfor %}
+</section>
+{% endblock %}

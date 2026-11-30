@@ -1,1 +1,8 @@
-{% extends 'base.html' %}{% block content %}<section class="paper"><h1>{{code}} — {{message}}</h1><a href="/">Return home</a></section>{% endblock %}
+{% extends 'base.html' %}
+{% block content %}
+<section class="paper" style="text-align:center;padding-top:80px">
+  <h1 style="font-family:var(--font-serif);font-size:48px;margin:0 0 12px">{{ code }} — {{ message }}</h1>
+  <p style="color:var(--muted);margin:0 0 24px">We could not complete that request.</p>
+  <a href="/" class="btn-solid">Return home</a>
+</section>
+{% endblock %}

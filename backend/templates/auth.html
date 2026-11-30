@@ -1,1 +1,65 @@
-{% extends 'base.html' %}{% block content %}<div class="landing"><nav><a class="brand" href="/welcome">BlogSphere</a><div class="spacer"></div><a href="/login">Sign in</a><a class="pill" href="/register">Get started</a></nav><section class="hero"><div><h1>Human stories<br>&amp; ideas.</h1><p>A place to read, write, and deepen your understanding.</p><a class="pill" href="/login">Start reading</a></div><svg viewBox="0 0 400 480" aria-hidden="true"><g fill="#32a52a" transform="translate(210 145)">{% for i in range(5) %}<ellipse rx="48" ry="95" cy="-65" transform="rotate({{i*72}})"/>{% endfor %}<circle r="32" fill="#141414"/></g><path d="M20 420L370 180M90 300L390 420M40 240L350 470" stroke="#eee" stroke-dasharray="5 7"/><rect x="110" y="290" width="290" height="190" fill="#32a52a"/><path d="M130 440L340 315L355 335L145 455Z" fill="#141414"/><text x="170" y="410" fill="#141414" font-size="70">✦</text></svg></section><footer>BlogSphere · A community for curious minds</footer></div>{% if not closed %}<div class="overlay"><section class="modal"><a class="close" href="/welcome">×</a><h2>{{'Join BlogSphere.' if register else 'Welcome back.'}}</h2><p>Continue with your email</p><form method="post"><input type="hidden" name="csrf" value="{{csrf}}">{% if register %}<label for="auth-name" class="sr-only">Full name</label><input id="auth-name" name="name" placeholder="Full name" required maxlength="80">{% endif %}<label for="auth-email" class="sr-only">Email address</label><input id="auth-email" name="email" type="email" placeholder="Email address" required><label for="auth-password" class="sr-only">Password</label><input id="auth-password" name="password" type="password" placeholder="Password" required {% if register %}minlength="8"{% endif %}><button class="pill">{{'Create account' if register else 'Sign in'}}</button></form><p>{% if register %}Already a member? <a href="/login">Sign in</a>{% else %}New here? <a href="/register">Create an account</a>{% endif %}</p></section></div>{% endif %}{% endblock %}
+{% extends 'base.html' %}
+{% block content %}
+<div class="landing">
+  <nav class="landing-nav">
+    <a class="brand" href="/welcome">BlogSphere</a>
+    <div class="spacer"></div>
+    <a href="/login" style="font-size:14px;color:var(--muted)">Sign in</a>
+    <a class="btn-solid" href="/register">Get started</a>
+  </nav>
+
+  <section class="landing-hero">
+    <div>
+      <h1>Human stories<br>&amp; ideas.</h1>
+      <p>A place to read, write, and deepen your understanding.</p>
+      <a class="btn-solid" style="padding:13px 32px;font-size:17px" href="/login">Start reading</a>
+    </div>
+    <svg viewBox="0 0 400 440" aria-hidden="true" style="max-width:380px;justify-self:center">
+      <g fill="#6366f1" transform="translate(210 140)">
+        {% for i in range(5) %}<ellipse rx="46" ry="92" cy="-62" transform="rotate({{ i * 72 }})"/>{% endfor %}
+        <circle r="30" fill="var(--bg)"/>
+      </g>
+      <path d="M20 390L370 160M90 275L390 395M40 220L350 430" stroke="var(--muted)" stroke-dasharray="5 7"/>
+      <rect x="115" y="265" width="265" height="165" rx="10" fill="#0d9488"/>
+      <text x="175" y="370" fill="#ffffff" font-size="68">✦</text>
+    </svg>
+  </section>
+
+  <footer class="landing-footer">
+    <span>BlogSphere · Editorial Publishing Platform</span>
+    <a href="/login">Sign in</a>
+    <a href="/register">Create account</a>
+  </footer>
+</div>
+
+{% if not closed %}
+<div class="modal-backdrop">
+  <section class="modal-card" style="max-width:460px;text-align:center;padding:44px 34px">
+    <a class="modal-close" href="/welcome" aria-label="Close">×</a>
+    <h2 style="font-family:var(--font-serif);font-size:32px;margin:0 0 8px">{{ 'Join BlogSphere.' if register else 'Welcome back.' }}</h2>
+    <p style="color:var(--muted);margin:0 0 24px">Continue with your email</p>
+
+    <form method="post" style="text-align:left">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      {% if register %}
+        <label for="auth-name" class="sr-only">Full name</label>
+        <input id="auth-name" name="name" class="field-input" placeholder="Full name" required maxlength="80">
+      {% endif %}
+      <label for="auth-email" class="sr-only">Email address</label>
+      <input id="auth-email" name="email" type="email" class="field-input" placeholder="Email address" required>
+      <label for="auth-password" class="sr-only">Password</label>
+      <input id="auth-password" name="password" type="password" class="field-input" placeholder="Password" required {% if register %}minlength="8"{% endif %}>
+      <button class="btn-solid" style="width:100%;margin-top:8px;padding:12px">{{ 'Create account' if register else 'Sign in' }}</button>
+    </form>
+
+    <p style="color:var(--muted);font-size:14px;margin:20px 0 0">
+      {% if register %}
+        Already have an account? <a href="/login" style="color:var(--green);font-weight:600">Sign in</a>
+      {% else %}
+        No account? <a href="/register" style="color:var(--green);font-weight:600">Create one</a>
+      {% endif %}
+    </p>
+  </section>
+</div>
+{% endif %}
+{% endblock %}

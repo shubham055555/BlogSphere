@@ -1,1 +1,66 @@
-{% extends 'base.html' %}{% block content %}<section class="paper"><h1>Edit profile</h1><form method="post"><input type="hidden" name="csrf" value="{{csrf}}"><label>Name<input name="name" value="{{u.name}}" required></label><label>Bio<textarea name="bio" rows="5">{{info.bio if info else ''}}</textarea></label><button>Save profile</button></form><button onclick="document.body.classList.toggle('light');localStorage.theme=document.body.classList.contains('light')?'light':'dark'">Toggle light / dark</button></section><script>if(localStorage.theme==='light')document.body.classList.add('light')</script>{% endblock %}
+{% extends 'base.html' %}
+{% block content %}
+<div class="columns">
+  <section class="feed">
+    <h1 style="font-size:38px;font-weight:700;margin:0 0 12px">Settings</h1>
+    <div class="tabs">
+      <a href="/settings" class="active">Account</a>
+      <a href="/?view=mine">Publishing</a>
+      <a href="/library">Library</a>
+    </div>
+
+    <div class="feedcard" style="display:flex;align-items:center;justify-content:space-between">
+      <div>
+        <div style="font-weight:500">Email address</div>
+        <small style="color:var(--muted)">{{ u.email }}</small>
+      </div>
+      <span style="color:var(--muted);font-size:13px">{{ u.email|mask_email }}</span>
+    </div>
+
+    <div class="feedcard" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer" data-open-modal="profile-info-modal">
+      <div>
+        <div style="font-weight:500">Profile information</div>
+        <small style="color:var(--muted)">Edit your photo, name, pronouns, short bio, etc.</small>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span style="font-size:14px;color:var(--muted)">{{ u.name }}</span>
+        <span class="avatar avatar-sm">{% if info and info.avatar_url %}<img src="{{ info.avatar_url }}" alt="{{ u.name }}">{% else %}{{ u.name[0]|upper }}{% endif %}</span>
+      </div>
+    </div>
+
+    <div class="feedcard" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer" data-open-modal="appearance-modal">
+      <div>
+        <div style="font-weight:500">Appearance <span class="badge-beta">Beta</span></div>
+        <small style="color:var(--muted)">Choose Auto, Light, or Dark reading mode.</small>
+      </div>
+      <button type="button" class="btn-outline" data-open-modal="appearance-modal">Configure</button>
+    </div>
+
+    <form method="post" style="margin-top:28px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:20px">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div style="font-weight:600;margin-bottom:12px">Quick Profile Update</div>
+      <label style="font-size:13px;color:var(--muted)">Name
+        <input name="name" class="field-input" value="{{ u.name }}" required maxlength="80">
+      </label>
+      <label style="font-size:13px;color:var(--muted)">Short bio
+        <textarea name="bio" class="field-textarea" rows="3" maxlength="2000">{{ info.bio if info else '' }}</textarea>
+      </label>
+      <button class="btn-green" type="submit">Save profile</button>
+    </form>
+  </section>
+
+  <aside class="right-rail">
+    <div class="rail-section">
+      <h3>Suggested help articles</h3>
+      <div class="writer-promo-links">
+        <a href="/profile">Your profile page</a>
+        <a href="/write">Writing and publishing your first story</a>
+        <a href="/notes">Capturing private notes</a>
+        <a href="/stats">Understanding story stats</a>
+      </div>
+    </div>
+  </aside>
+</div>
+
+{% include 'profile_info_modal.html' %}
+{% endblock %}

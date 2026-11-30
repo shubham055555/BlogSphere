@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520">
+  <rect width="800" height="520" fill="#18221b"/>
+  <rect x="90" y="75" width="620" height="370" rx="16" fill="#233227" stroke="#3a5241" stroke-width="2"/>
+  <circle cx="135" cy="120" r="16" fill="#4ade80"/>
+  <rect x="175" y="108" width="240" height="22" rx="6" fill="#e2e8f0"/>
+  <rect x="120" y="175" width="540" height="14" rx="7" fill="#64748b" opacity="0.55"/>
+  <rect x="120" y="210" width="490" height="14" rx="7" fill="#64748b" opacity="0.45"/>
+  <rect x="120" y="245" width="520" height="14" rx="7" fill="#64748b" opacity="0.45"/>
+  <rect x="120" y="280" width="360" height="14" rx="7" fill="#64748b" opacity="0.35"/>
+  <rect x="120" y="345" width="145" height="44" rx="22" fill="#1a8917"/>
+  <text x="155" y="373" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#ffffff">Publish</text>
+</svg>

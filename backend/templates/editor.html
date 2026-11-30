@@ -1,123 +1,342 @@
-{% extends 'base.html' %}{% block content %}<section class="paper editor"><form method="post"><input type="hidden" name="csrf" value="{{csrf}}"><div class="actions"><span id="words">0 words</span><div class="spacer"></div><button name="published" value="false">Save draft</button><button name="published" value="true" class="green">Publish</button></div><label for="story-title" class="sr-only">Story title</label><input id="story-title" class="titleinput" name="title" placeholder="Title" maxlength="180" required value="{{p.title or ''}}"><label for="story-category" class="sr-only">Story category</label><input id="story-category" name="category" placeholder="Topic" maxlength="60" required value="{{p.category or 'General'}}">
-<div class="cover-editor">
+{% extends 'base.html' %}
+{% block content %}
+<form id="story-form" method="post" class="editor-shell">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" id="published-field" name="published" value="{{ 'true' if p.published else 'false' }}">
 
-<label for="cover-image">Cover image</label>
+  <label for="story-title" class="sr-only">Story title</label>
+  <input id="story-title" class="editor-title-input" name="title" placeholder="Title" maxlength="180" required value="{{ p.title or '' }}">
 
-<div class="upload-actions">
- <label for="image-file" class="button">
-   Upload image
- </label>
+  <div id="plus-tray" class="plus-tray" hidden>
+    <button type="button" data-open-modal="publish-modal">🖼 Cover image</button>
+    <button type="button" data-insert-block="## ">H2 Heading</button>
+    <button type="button" data-insert-block="### ">H3 Subheading</button>
+    <button type="button" data-insert-block="> ">❝ Quote</button>
+    <button type="button" data-insert-block="```&#10;code here&#10;```">{} Code</button>
+    <button type="button" data-insert-block="---">⋯ Divider</button>
+  </div>
 
- <input type="file"
-        id="image-file"
-        accept="image/jpeg,image/png,image/webp"
-        hidden>
+  <div class="editor-body-row">
+    <button type="button" id="plus-toggle" class="plus-btn" title="Insert block" aria-label="Insert block">+</button>
+    <div style="flex:1">
+      <label for="body" class="sr-only">Story content</label>
+      <textarea id="body" name="body" class="editor-textarea" placeholder="Tell your story..." required maxlength="50000">{{ p.body or '' }}</textarea>
+    </div>
+  </div>
 
- <button type="button" id="remove-cover">
-   Remove image
- </button>
+  <!-- Publish & Story Settings Modal -->
+  <div id="publish-modal" class="modal-backdrop" hidden>
+    <div class="modal-card" style="max-width:620px">
+      <button type="button" class="modal-close" data-close-modal="publish-modal" aria-label="Close">×</button>
+      <h2 style="margin:0 0 6px;font-family:var(--font-serif)">Story Preview &amp; Settings</h2>
+      <p style="margin:0 0 18px;color:var(--muted);font-size:14px">Add a topic and cover image so readers discover your story.</p>
+
+      <label for="story-category" style="font-size:13px;font-weight:600">Topic / Category</label>
+      <input id="story-category" name="category" class="field-input" list="topic-options" placeholder="Technology" maxlength="60" required value="{{ p.category or 'General' }}">
+      <datalist id="topic-options">
+        {% for t in topics %}<option value="{{ t }}">{% endfor %}
+      </datalist>
+
+      <label style="font-size:13px;font-weight:600;display:block;margin-top:8px">Cover image</label>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0">
+        <label for="image-file" class="btn-green" style="cursor:pointer">Upload from computer</label>
+        <input type="file" id="image-file" accept="image/jpeg,image/png,image/webp" hidden>
+        <button type="button" id="remove-cover" class="btn-outline">Remove image</button>
+        <span id="upload-status" role="status" style="font-size:12px;color:var(--muted)"></span>
+      </div>
+
+      <input type="text" id="cover-image" name="cover_image" class="field-input" maxlength="2048" placeholder="Paste HTTPS image URL or pick artwork below" value="{{ p.cover_image or '' }}">
+
+      <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Or choose curated artwork:</div>
+      <div class="preset-grid">
+        {% for src, label in cover_presets %}
+          <button type="button" class="preset-thumb" data-preset-cover="{{ src }}" title="{{ label }}">
+            <img src="{{ src }}" alt="{{ label }}">
+          </button>
+        {% endfor %}
+      </div>
+
+      <img id="cover-preview" class="cover-preview" alt="Cover image preview" hidden>
+
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px">
+        <button type="submit" class="btn-outline" onclick="document.getElementById('published-field').value='false'">Save as draft</button>
+        <button type="submit" class="btn-green" onclick="document.getElementById('published-field').value='true'">Publish now</button>
+      </div>
+    </div>
+  </div>
+</form>
+
+<!-- Floating Text Selection Toolbar (Screenshot 4) -->
+<div id="floating-toolbar" class="floating-toolbar" hidden>
+  <button type="button" data-wrap="**" title="Bold"><b>B</b></button>
+  <button type="button" data-wrap="*" title="Italic"><i>i</i></button>
+  <button type="button" id="toolbar-link" title="Link">🔗</button>
+  <span class="toolbar-sep"></span>
+  <button type="button" data-line-prefix="## " title="Heading">T</button>
+  <button type="button" data-line-prefix="### " style="font-size:12px" title="Subheading">T</button>
+  <button type="button" data-line-prefix="> " title="Blockquote">❝</button>
+  <button type="button" data-wrap="`" title="Inline code">{}</button>
 </div>
 
-<p id="upload-status" role="status"></p>
-
-  <input
-    type="url"
-    id="cover-image"
-    name="cover_image"
-    maxlength="2048"
-    placeholder="Paste HTTPS image URL"
-    value="{{p.cover_image or ''}}">
-
-  <small>Add a cover image to make your story stand out.</small>
-
-  <img id="cover-preview"
-       class="cover-preview"
-       alt="Cover image preview"
-       hidden>
+<!-- Animated Bottom Tips Carousel (matching Medium's live cursor & quote demo) -->
+<div id="editor-tips" class="editor-tips-bar">
+  <button type="button" id="close-tips" class="modal-close" style="top:10px;right:18px" aria-label="Close tip">×</button>
+  <div id="tip-text" style="font-size:14px;color:var(--fg);margin-bottom:4px">
+    Select text to change formatting, add headers, or create links.
+  </div>
+  <div class="tips-carousel-row">
+    <button type="button" class="tips-arrow" id="prev-tip" aria-label="Previous tip">‹</button>
+    <div id="tip-stage" class="tip-stage"></div>
+    <button type="button" class="tips-arrow" id="next-tip" aria-label="Next tip">›</button>
+  </div>
 </div>
 
 <script>
-const coverInput = document.getElementById('cover-image');
-const coverPreview = document.getElementById('cover-preview');
+(() => {
+  const form = document.getElementById('story-form');
+  const titleEl = document.getElementById('story-title');
+  const bodyEl = document.getElementById('body');
+  const saveIndicator = document.getElementById('save-indicator');
+  const coverInput = document.getElementById('cover-image');
+  const coverPreview = document.getElementById('cover-preview');
+  const uploadStatus = document.getElementById('upload-status');
+  const imageFile = document.getElementById('image-file');
 
-function updateCoverPreview() {
-    const value = coverInput.value.trim();
-    try {
-        const url = new URL(value);
-        if (url.protocol !== 'https:') throw new Error();
-        coverPreview.src = url.href;
-        coverPreview.hidden = false;
-    } catch {
-        coverPreview.hidden = true;
-        coverPreview.removeAttribute('src');
+  function updateWords() {
+    const words = bodyEl.value.trim() ? bodyEl.value.trim().split(/\s+/).length : 0;
+    if (saveIndicator) saveIndicator.textContent = `· ${words} words`;
+    bodyEl.style.height = 'auto';
+    bodyEl.style.height = Math.max(440, bodyEl.scrollHeight) + 'px';
+  }
+  bodyEl.addEventListener('input', updateWords);
+  titleEl.addEventListener('input', updateWords);
+  updateWords();
+
+  document.getElementById('open-publish-modal')?.addEventListener('click', () => {
+    window.openModal('publish-modal');
+  });
+
+  document.getElementById('quick-save-draft')?.addEventListener('click', () => {
+    document.getElementById('published-field').value = 'false';
+    if (form.reportValidity()) form.submit();
+  });
+
+  // Plus tray
+  const plusBtn = document.getElementById('plus-toggle');
+  const plusTray = document.getElementById('plus-tray');
+  plusBtn?.addEventListener('click', () => {
+    const opening = plusTray.hidden;
+    plusTray.hidden = !opening;
+    plusBtn.classList.toggle('open', opening);
+  });
+
+  document.querySelectorAll('[data-insert-block]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const snippet = btn.getAttribute('data-insert-block');
+      const start = bodyEl.selectionStart;
+      const prefix = start > 0 && bodyEl.value[start - 1] !== '\n' ? '\n\n' : '';
+      bodyEl.setRangeText(prefix + snippet, start, bodyEl.selectionEnd, 'end');
+      bodyEl.focus();
+      updateWords();
+      plusTray.hidden = true;
+      plusBtn.classList.remove('open');
+    });
+  });
+
+  // Cover preview & preset selector
+  function updateCoverPreview() {
+    const v = coverInput.value.trim();
+    document.querySelectorAll('[data-preset-cover]').forEach((b) => {
+      b.classList.toggle('selected', b.getAttribute('data-preset-cover') === v);
+    });
+    if (v.startsWith('/static/') || v.startsWith('https://')) {
+      coverPreview.src = v;
+      coverPreview.hidden = false;
+    } else {
+      coverPreview.hidden = true;
+      coverPreview.removeAttribute('src');
     }
-}
+  }
+  coverPreview.addEventListener('error', () => { coverPreview.hidden = true; });
+  coverInput.addEventListener('input', updateCoverPreview);
+  updateCoverPreview();
 
-coverPreview.addEventListener('error', () => {
-    coverPreview.hidden = true;
-});
+  document.querySelectorAll('[data-preset-cover]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      coverInput.value = btn.getAttribute('data-preset-cover');
+      updateCoverPreview();
+      uploadStatus.textContent = 'Preset artwork selected.';
+    });
+  });
 
-coverInput.addEventListener('input', updateCoverPreview);
-
-updateCoverPreview();
-
-const imageFile = document.getElementById('image-file');
-const uploadStatus = document.getElementById('upload-status');
-
-imageFile.addEventListener('change', async () => {
-    const file = imageFile.files[0];
-    if (!file) return;
-
-    if (file.size > 900 * 1024) {
-        uploadStatus.textContent =
-            'Please select an image smaller than 900 KB.';
-        imageFile.value = '';
-        return;
-    }
-
-    const data = new FormData();
-    data.append('image', file);
-
-    uploadStatus.textContent = 'Uploading image...';
-    imageFile.disabled = true;
-
-    try {
-        const response = await fetch('/api/upload-image', {
-            method: 'POST',
-            headers: {
-                'X-CSRF-Token': document.querySelector(
-                    'input[name="csrf"]'
-                ).value
-            },
-            body: data
-        });
-
-        const result = await response.json();
-
-        if (!response.ok) {
-            throw new Error(result.error || 'Upload failed.');
-        }
-
-        coverInput.value = result.url;
-        updateCoverPreview();
-        uploadStatus.textContent = 'Image uploaded successfully!';
-
-    } catch (error) {
-        uploadStatus.textContent = error.message;
-    } finally {
-        imageFile.disabled = false;
-        imageFile.value = '';
-    }
-});
-
-document.getElementById('remove-cover')
-.addEventListener('click', () => {
+  document.getElementById('remove-cover')?.addEventListener('click', () => {
     coverInput.value = '';
     imageFile.value = '';
     updateCoverPreview();
     uploadStatus.textContent = 'Cover image removed.';
-});
+  });
 
+  // Upload image (Cloudinary first, local static fallback when 503)
+  imageFile?.addEventListener('change', async () => {
+    const file = imageFile.files[0];
+    if (!file) return;
+    if (file.size > 1800 * 1024) {
+      uploadStatus.textContent = 'Please select an image smaller than 1.8 MB.';
+      imageFile.value = '';
+      return;
+    }
+    const fd = new FormData();
+    fd.append('image', file);
+    uploadStatus.textContent = 'Uploading…';
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+    try {
+      let res = await fetch('/api/upload-image', {
+        method: 'POST',
+        headers: { 'X-CSRF-Token': csrf },
+        body: fd,
+      });
+      if (res.status === 503) {
+        res = await fetch('/api/upload-local-image', {
+          method: 'POST',
+          headers: { 'X-CSRF-Token': csrf },
+          body: fd,
+        });
+      }
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Upload failed');
+      coverInput.value = data.url;
+      updateCoverPreview();
+      uploadStatus.textContent = 'Image uploaded!';
+    } catch (err) {
+      uploadStatus.textContent = err.message;
+    } finally {
+      imageFile.value = '';
+    }
+  });
+
+  // Floating selection toolbar
+  const toolbar = document.getElementById('floating-toolbar');
+  function checkSelection() {
+    const start = bodyEl.selectionStart;
+    const end = bodyEl.selectionEnd;
+    if (end - start > 0) {
+      const rect = bodyEl.getBoundingClientRect();
+      toolbar.style.left = Math.max(20, rect.left + rect.width / 2 - 140) + 'px';
+      toolbar.style.top = Math.max(70, rect.top - 10) + 'px';
+      toolbar.hidden = false;
+    } else {
+      toolbar.hidden = true;
+    }
+  }
+  bodyEl.addEventListener('mouseup', checkSelection);
+  bodyEl.addEventListener('keyup', checkSelection);
+
+  toolbar.querySelectorAll('[data-wrap]').forEach((btn) => {
+    btn.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      const wrap = btn.getAttribute('data-wrap');
+      const s = bodyEl.selectionStart;
+      const end = bodyEl.selectionEnd;
+      const sel = bodyEl.value.slice(s, end);
+      bodyEl.setRangeText(wrap + sel + wrap, s, end, 'select');
+      updateWords();
+      toolbar.hidden = true;
+    });
+  });
+
+  toolbar.querySelectorAll('[data-line-prefix]').forEach((btn) => {
+    btn.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      const prefix = btn.getAttribute('data-line-prefix');
+      const s = bodyEl.selectionStart;
+      const end = bodyEl.selectionEnd;
+      const sel = bodyEl.value.slice(s, end);
+      bodyEl.setRangeText(prefix + sel, s, end, 'end');
+      updateWords();
+      toolbar.hidden = true;
+    });
+  });
+
+  document.getElementById('toolbar-link')?.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    const url = prompt('Enter link URL (https://...)');
+    if (!url) return;
+    const s = bodyEl.selectionStart;
+    const end = bodyEl.selectionEnd;
+    const sel = bodyEl.value.slice(s, end) || 'link';
+    bodyEl.setRangeText(`[${sel}](${url})`, s, end, 'end');
+    toolbar.hidden = true;
+  });
+
+  // Animated Tips Carousel (auto-moving cursor + rotating Medium tips)
+  const cursorSvg = `<svg class="tip-cursor" viewBox="0 0 24 24" fill="#ffffff" stroke="#111111" stroke-width="1.6"><path d="M5 3l14 10-6 1.2 3.2 6.3-2.3 1.2-3.2-6.3L6.5 19z"/></svg>`;
+  const tips = [
+    {
+      text: 'Select text to change formatting, add headers, or create links.',
+      html: `
+        <div class="tip-demo-toolbar">
+          <span><b>B</b></span><span><i>i</i></span><span>🔗</span>
+          <span class="toolbar-sep" style="padding:0"></span>
+          <span><b>T</b></span><span style="font-size:11px">T</span><span>❝</span><span>☰</span><span>💬</span>
+        </div>
+        <div class="tip-demo-text"><span>Writing on BlogSphere</span></div>
+        ${cursorSvg}
+      `,
+    },
+    {
+      text: 'Click the + button beside a paragraph to insert images, quotes, or code.',
+      html: `
+        <div style="display:flex;align-items:center;gap:10px;position:relative;padding:12px 0">
+          <span style="width:32px;height:32px;border-radius:50%;border:1px solid var(--fg);display:inline-grid;place-items:center;font-size:18px">×</span>
+          <div style="display:flex;gap:8px;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px">
+            <span>🖼</span><span>H2</span><span>❝</span><span>{}</span>
+          </div>
+          ${cursorSvg}
+        </div>
+      `,
+    },
+    {
+      text: 'Turn ideas into bold quotes and headings—then click Publish to share.',
+      html: `
+        <div class="tip-demo-toolbar">
+          <span><b>T</b></span><span>❝</span><span style="color:#818cf8">Publish</span>
+        </div>
+        <div class="tip-demo-text" style="border-left:3px solid var(--fg);font-style:italic"><span>“Every great story starts as a draft.”</span></div>
+        ${cursorSvg}
+      `,
+    },
+  ];
+  let tipIdx = 0;
+  const tipText = document.getElementById('tip-text');
+  const tipStage = document.getElementById('tip-stage');
+  const tipsBar = document.getElementById('editor-tips');
+
+  function renderTip() {
+    const item = tips[tipIdx];
+    tipText.textContent = item.text;
+    tipStage.innerHTML = item.html;
+  }
+  renderTip();
+
+  let tipTimer = setInterval(() => {
+    if (!tipsBar.hidden) {
+      tipIdx = (tipIdx + 1) % tips.length;
+      renderTip();
+    }
+  }, 4800);
+
+  document.getElementById('prev-tip')?.addEventListener('click', () => {
+    tipIdx = (tipIdx + tips.length - 1) % tips.length;
+    renderTip();
+  });
+  document.getElementById('next-tip')?.addEventListener('click', () => {
+    tipIdx = (tipIdx + 1) % tips.length;
+    renderTip();
+  });
+  document.getElementById('close-tips')?.addEventListener('click', () => {
+    tipsBar.hidden = true;
+    clearInterval(tipTimer);
+  });
+})();
 </script>
-
-<label for="body"  class="sr-only">Story content</label><textarea id="body" name="body" placeholder="Tell your story…" required maxlength="50000" rows="15">{{p.body or ''}}</textarea></form></section><script>const b=document.querySelector('#body');function count(){document.querySelector('#words').textContent=(b.value.trim()?b.value.trim().split(/\s+/).length:0)+' words'}b.addEventListener('input',count);count()</script>{% endblock %}
+{% endblock %}

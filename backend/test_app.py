@@ -416,3 +416,106 @@ def test_cloudinary_upload_failure(monkeypatch):
         )
 
         assert response.status_code == 502
+
+
+def test_notes_repost_hide_notifications_and_local_upload(tmp_path, monkeypatch):
+    import io
+    import app as app_mod
+
+    monkeypatch.setattr(app_mod, 'UPLOAD_DIR', tmp_path)
+
+    with app.test_client() as author:
+        token = register_user(author, 'medium-author@example.com', name='Author One')
+        headers = {'X-CSRF-Token': token}
+
+        # Private note -> promote to story draft
+        assert author.get('/notes').status_code == 200
+        assert author.post('/notes', data={
+            'csrf': token,
+            'title': 'Quick Idea',
+            'body': 'Drafting **bold** thoughts\n\n## Subheading\n\n> Quote'
+        }).status_code == 302
+
+        assert author.get('/?view=mine&tab=notes').status_code == 200
+        assert author.post('/notes/1/promote', data={'csrf': token}).status_code == 302
+
+        # Local image upload
+        up = author.post(
+            '/api/upload-local-image',
+            data={'image': (io.BytesIO(b'\xff\xd8\xff\xe0'), 'cover.jpg')},
+            headers=headers
+        )
+        assert up.status_code == 201
+        local_url = up.json['url']
+        assert local_url.startswith('/static/uploads/')
+
+        # Publish story with local cover image
+        created = author.post('/api/posts', json={
+            'title': 'Medium Story',
+            'body': '## Heading\n\n**Hello** *world*',
+            'category': 'Design',
+            'published': True,
+            'cover_image': local_url
+        }, headers=headers)
+        assert created.status_code == 201
+        pid = created.json['id']
+        detail_html = author.get(f'/post/{pid}').data
+        assert b'<strong>Hello</strong>' in detail_html
+
+    with app.test_client() as reader:
+        rtoken = register_user(reader, 'medium-reader@example.com', name='Reader One')
+        rheaders = {'X-CSRF-Token': rtoken}
+
+        # Repost + Featured tab + Hide post
+        rep = reader.post(f'/api/reaction/repost/{pid}', headers=rheaders)
+        assert rep.status_code == 200
+        assert rep.json['active'] is True
+        assert rep.json['count'] == 1
+        assert reader.get('/?tab=featured').status_code == 200
+
+        hide = reader.post(f'/api/hide/{pid}', headers=rheaders)
+        assert hide.status_code == 200
+        assert hide.json['hidden'] is True
+        assert b'Medium Story' not in reader.get('/').data
+
+    with app.test_client() as author:
+        author.get('/login')
+        author.post('/login', data={
+            'csrf': csrf_token(author),
+            'email': 'medium-author@example.com',
+            'password': 'password123'
+        })
+        notifs = author.get('/api/notifications')
+        assert notifs.status_code == 200
+        assert notifs.json['unread'] >= 1
+        assert author.post('/api/notifications/read', headers={'X-CSRF-Token': csrf_token(author)}).status_code == 200
+
+        # Profile picture (DP) upload + settings pronouns/bio update + removal
+        dp_res = author.post(
+            '/api/avatar',
+            data={'image': (io.BytesIO(b'\x89PNG\r\n\x1a\n'), 'dp.png')},
+            headers={'X-CSRF-Token': csrf_token(author)}
+        )
+        assert dp_res.status_code == 200
+        dp_url = dp_res.json['avatar_url']
+        assert dp_url.startswith('/static/uploads/dp_')
+        assert dp_url.encode() in author.get('/profile').data
+
+        assert author.post('/settings', data={
+            'csrf': csrf_token(author),
+            'name': 'Author One',
+            'pronouns': 'he/him',
+            'bio': 'Updated bio',
+            'avatar_url': dp_url,
+        }).status_code == 302
+        prof_html = author.get('/profile').data
+        assert b'he/him' in prof_html
+        assert dp_url.encode() in prof_html
+
+        clear_res = author.post(
+            '/api/avatar',
+            json={'avatar_url': ''},
+            headers={'X-CSRF-Token': csrf_token(author)}
+        )
+        assert clear_res.status_code == 200
+        assert clear_res.json['avatar_url'] == ''

@@ -1,1 +1,125 @@
-{% extends 'base.html' %}{% block content %}<div class="columns"><section class="feed">{% if page!='Home' %}<h1>{{'Your library' if page=='Library' else 'Stories'}}</h1>{% endif %}<div class="tabs">{% if page=='Library' %}<a href="/library">Saved stories</a><a href="/library?tab=history">Reading history</a>{% elif mine %}<a href="/?view=mine">All</a><a href="/?view=mine&tab=draft">Drafts</a><a href="/?view=mine&tab=published">Published</a>{% else %}<a href="/">For you</a><a href="/?tab=following">Following</a><a href="/?category=Technology">Technology</a><a href="/?category=AI">AI</a>{% endif %}</div>{% if page=='Library' %}<div class="banner"><h2>Keep the stories that matter.</h2><p>Your personal reading collection.</p><a class="pill" href="/">Explore stories</a></div>{% endif %}{% include 'cards.html' %}</section><aside class="right"><div class="banner"><div class="art">✦</div><h2>Write, grow, and reach readers.</h2><p>Every idea deserves a place.</p><a class="pill" href="/write">Start writing</a></div><h3>Latest stories</h3>{% for p in trending %}<p><small>{{p.author.name}}</small><br><a href="/post/{{p.id}}"><strong>{{p.title}}</strong></a></p>{% endfor %}<h3>Recommended topics</h3>{% for cat in ['Technology','AI','DevOps','Design','Life'] %}<a class="tag" href="/?category={{cat}}">{{cat}}</a>{% endfor %}</aside></div>{% endblock %}
+{% extends 'base.html' %}
+{% block content %}
+<div class="columns">
+  <section class="feed">
+    {% if page != 'Home' %}
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <h1 style="margin:0;font-size:36px;font-weight:700">{{ 'Your library' if page == 'Library' else 'Your stories' }}</h1>
+        {% if page == 'Stories' %}
+          <div style="display:flex;gap:8px">
+            <a href="/write" class="btn-green">Write a story</a>
+            <a href="/notes" class="btn-outline">Write a note</a>
+          </div>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    <div class="tabs">
+      {% if page == 'Library' %}
+        <a href="/library" class="{{ 'active' if tab != 'history' else '' }}">Saved stories</a>
+        <a href="/library?tab=history" class="{{ 'active' if tab == 'history' else '' }}">Reading history</a>
+      {% elif mine %}
+        <a href="/?view=mine" class="{{ 'active' if not tab else '' }}">All</a>
+        <a href="/?view=mine&tab=draft" class="{{ 'active' if tab == 'draft' else '' }}">Drafts</a>
+        <a href="/?view=mine&tab=published" class="{{ 'active' if tab == 'published' else '' }}">Published</a>
+        <a href="/?view=mine&tab=notes" class="{{ 'active' if tab == 'notes' else '' }}">Notes</a>
+      {% else %}
+        <a href="/" class="{{ 'active' if not tab and not cat else '' }}">For you</a>
+        <a href="/?tab=featured" class="{{ 'active' if tab == 'featured' else '' }}">Featured</a>
+        <a href="/?tab=following" class="{{ 'active' if tab == 'following' else '' }}">Following</a>
+        {% if cat %}
+          <a href="/?category={{ cat }}" class="active">{{ cat }}</a>
+        {% endif %}
+      {% endif %}
+    </div>
+
+    {% if q %}
+      <p style="color:var(--muted);font-size:14px;margin:14px 0 4px">
+        Showing results for <strong>“{{ q }}”</strong> · <a href="/" style="color:var(--green);text-decoration:underline">Clear</a>
+      </p>
+    {% endif %}
+
+    {% if page == 'Library' and not posts %}
+      <div style="background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:24px;margin:20px 0">
+        <h2 style="margin:0 0 8px">Keep the stories that matter.</h2>
+        <p style="color:var(--muted);margin:0 0 16px">Click the bookmark icon on any story to save it to your reading list.</p>
+        <a class="btn-solid" href="/">Explore stories</a>
+      </div>
+    {% endif %}
+
+    {% if mine and tab == 'notes' %}
+      {% for n in my_notes %}
+        <article class="feedcard">
+          <small style="color:var(--muted)">Private Note · {{ n.created_at.strftime('%b %d') }}</small>
+          <h2 style="margin:8px 0 6px">{{ n.title }}</h2>
+          <p class="story-excerpt">{{ n.body }}</p>
+          <div style="display:flex;gap:10px;margin-top:14px">
+            <form method="post" action="/notes/{{ n.id }}/promote">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <button class="btn-green" type="submit">Convert to story draft</button>
+            </form>
+            <form method="post" action="/notes/{{ n.id }}/delete">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <button class="btn-outline" type="submit">Delete</button>
+            </form>
+          </div>
+        </article>
+      {% else %}
+        <div style="padding:40px 0">
+          <h2>No private notes yet</h2>
+          <p style="color:var(--muted)">Capture quick thoughts before turning them into full stories.</p>
+          <a class="btn-solid" href="/notes">Create a Note</a>
+        </div>
+      {% endfor %}
+    {% else %}
+      {% include 'cards.html' %}
+    {% endif %}
+  </section>
+
+  <aside class="right-rail">
+    <div class="writer-promo">
+      <div class="writer-promo-art">
+        <div class="writer-promo-mock">
+          <span style="display:inline-flex;width:24px;height:24px;border-radius:50%;border:1px solid #888;align-items:center;justify-content:center">+</span>
+          <a href="/write" style="color:#555;flex:1">Just start writing</a>
+        </div>
+      </div>
+      <div class="writer-promo-body">
+        <h3>Write, grow, and reach readers on BlogSphere</h3>
+        <div class="writer-promo-links">
+          <a href="/write">Write a new story ↗</a>
+          <a href="/notes">Capture private notes ↗</a>
+          <a href="/stats">Check your story stats ↗</a>
+          <a href="/following">Discover writers to follow ↗</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="rail-section">
+      <h3>Staff Picks</h3>
+      {% for p in trending %}
+        <div class="staff-pick">
+          <div class="staff-pick-meta">
+            {% set pick_dp = avatar_of(p.author) %}
+            <span class="avatar avatar-sm">{% if pick_dp %}<img src="{{ pick_dp }}" alt="{{ p.author.name }}">{% else %}{{ p.author.name[0]|upper }}{% endif %}</span>
+            <span>In <strong>{{ p.category }}</strong> by <a href="/profile/{{ p.author_id }}">{{ p.author.name }}</a></span>
+          </div>
+          <a href="/post/{{ p.id }}" class="staff-pick-title">{{ p.title }}</a>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px">
+            <span style="color:var(--gold)">✦</span> · {{ p.body|reading_time }} min read
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+
+    <div class="rail-section">
+      <h3>Recommended topics</h3>
+      <div class="topic-chips">
+        {% for t in topics %}
+          <a class="topic-chip {{ 'active' if cat == t else '' }}" href="/?category={{ t }}">{{ t }}</a>
+        {% endfor %}
+      </div>
+    </div>
+  </aside>
+</div>
+{% endblock %}
